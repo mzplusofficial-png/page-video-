@@ -8,6 +8,7 @@ import { ShareModal } from './components/ShareModal';
 import { FeedbackModal } from './components/FeedbackModal';
 import { SettingsModal } from './components/SettingsModal';
 import { VideoConfig, ReactionCount, ReactionType, ViewerFeedback } from './types';
+import { safeStorage } from './utils/storage';
 import { MessageCircle, Share2, Heart, Check, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -41,7 +42,7 @@ const DEFAULT_REACTIONS: ReactionCount = {
 
 export default function App() {
   const [config, setConfig] = useState<VideoConfig>(() => {
-    const saved = localStorage.getItem('video_app_config');
+    const saved = safeStorage.getItem('video_app_config');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -63,7 +64,7 @@ export default function App() {
   });
 
   const [reactions, setReactions] = useState<ReactionCount>(() => {
-    const saved = localStorage.getItem('video_reactions_count');
+    const saved = safeStorage.getItem('video_reactions_count');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -75,7 +76,7 @@ export default function App() {
   });
 
   const [userReactions, setUserReactions] = useState<Record<ReactionType, boolean>>(() => {
-    const saved = localStorage.getItem('user_reacted_types');
+    const saved = safeStorage.getItem('user_reacted_types');
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -102,23 +103,27 @@ export default function App() {
   // Check URL search parameters for personalized contact greeting e.g. ?to=Alexandre or ?nom=Marie
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const to = params.get('to') || params.get('nom') || params.get('name') || params.get('contact');
-      if (to) {
-        setRecipientName(to);
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const to = params.get('to') || params.get('nom') || params.get('name') || params.get('contact');
+        if (to) {
+          setRecipientName(to);
+        }
+      } catch (e) {
+        console.error(e);
       }
     }
   }, []);
 
   const handleSaveConfig = (newConfig: VideoConfig) => {
     setConfig(newConfig);
-    localStorage.setItem('video_app_config', JSON.stringify(newConfig));
+    safeStorage.setItem('video_app_config', JSON.stringify(newConfig));
     showToast('Paramètres mis à jour avec succès !');
   };
 
   const handleResetConfig = () => {
     setConfig(DEFAULT_CONFIG);
-    localStorage.removeItem('video_app_config');
+    safeStorage.removeItem('video_app_config');
     showToast('Configuration réinitialisée par défaut.');
   };
 
@@ -135,8 +140,8 @@ export default function App() {
 
     setReactions(newReactions);
     setUserReactions(newUserReactions);
-    localStorage.setItem('video_reactions_count', JSON.stringify(newReactions));
-    localStorage.setItem('user_reacted_types', JSON.stringify(newUserReactions));
+    safeStorage.setItem('video_reactions_count', JSON.stringify(newReactions));
+    safeStorage.setItem('user_reacted_types', JSON.stringify(newUserReactions));
   };
 
   const handleFeedbackSubmit = (feedback: { name: string; message: string }) => {
@@ -148,7 +153,7 @@ export default function App() {
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       },
     ];
-    const existing = localStorage.getItem('viewer_feedbacks');
+    const existing = safeStorage.getItem('viewer_feedbacks');
     if (existing) {
       try {
         const parsed = JSON.parse(existing);
@@ -157,7 +162,7 @@ export default function App() {
         console.error(e);
       }
     }
-    localStorage.setItem('viewer_feedbacks', JSON.stringify(newFeedbacks));
+    safeStorage.setItem('viewer_feedbacks', JSON.stringify(newFeedbacks));
   };
 
   const showToast = (msg: string) => {
