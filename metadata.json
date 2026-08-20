@@ -1,0 +1,6 @@
+{
+  "name": "Visionnage Vidéo Mobile",
+  "description": "Page élégante et fluide pour le visionnage d'une vidéo 9:16 pour votre liste de contacts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
