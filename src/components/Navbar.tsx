@@ -7,6 +7,8 @@ interface NavbarProps {
   onOpenShare: () => void;
   onOpenSettings: () => void;
   onQuickContact?: () => void;
+  onScrollToComments?: () => void;
+  commentsCount?: number;
   theaterMode: boolean;
   onToggleTheater: () => void;
 }
@@ -16,6 +18,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenShare,
   onOpenSettings,
   onQuickContact,
+  onScrollToComments,
+  commentsCount = 0,
   theaterMode,
   onToggleTheater,
 }) => {
@@ -65,6 +69,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             {theaterMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             <span className="hidden md:inline">Cinéma</span>
           </button>
+
+          {onScrollToComments && (
+            <button
+              id="comments-header-btn"
+              onClick={onScrollToComments}
+              title="Voir et ajouter un commentaire"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/10 hover:border-white/20 transition-all shadow-sm active:scale-95"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="hidden lg:inline">Avis</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">
+                {commentsCount}
+              </span>
+            </button>
+          )}
 
           <button
             id="share-header-btn"

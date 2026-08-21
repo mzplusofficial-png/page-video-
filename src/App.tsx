@@ -1,15 +1,30 @@
 import React, { useState, useEffect } from 'react';
-import { Navbar } from './components/Navbar';
+import { CountdownBanner } from './components/CountdownBanner';
 import { VideoPlayer } from './components/VideoPlayer';
 import { EngagementBar } from './components/EngagementBar';
 import { ActionCard } from './components/ActionCard';
 import { VideoDetails } from './components/VideoDetails';
+import { CommentsSection } from './components/CommentsSection';
 import { ShareModal } from './components/ShareModal';
-import { FeedbackModal } from './components/FeedbackModal';
 import { SettingsModal } from './components/SettingsModal';
 import { VideoConfig, ReactionCount, ReactionType, ViewerFeedback } from './types';
 import { safeStorage } from './utils/storage';
-import { MessageCircle, Share2, Heart, Check, Sparkles } from 'lucide-react';
+import { db } from './lib/firebase';
+import {
+  collection,
+  query,
+  where,
+  orderBy,
+  onSnapshot,
+  addDoc,
+  doc,
+  updateDoc,
+  increment,
+  setDoc,
+  getDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { MessageCircle, Share2, Heart, Check, SlidersHorizontal } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 const DEFAULT_CONFIG: VideoConfig = {
@@ -21,7 +36,8 @@ const DEFAULT_CONFIG: VideoConfig = {
     'Découvrez cette présentation vidéo courte au format vertical 9:16 pensée spécialement pour vous.',
   creatorName: 'Votre Contact',
   creatorRole: 'Fondateur & Partenaire',
-  whatsappNumber: '+33600000000',
+  whatsappNumber: '+237691906670',
+  whatsappMessage: "Bonjour ! J'ai bien visionné votre vidéo, j'aurais quelques questions à vous poser.",
   email: 'contact@example.com',
   calendarLink: '',
   phone: '',
@@ -46,7 +62,13 @@ export default function App() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        // If user is still on previous default video, update to the new requested video
+        // Ensure user's new whatsapp number +237691906670 is set if previous was placeholder
+        if (!parsed.whatsappNumber || parsed.whatsappNumber === '+33600000000' || parsed.whatsappNumber === '+336...') {
+          parsed.whatsappNumber = '+237691906670';
+        }
+        if (!parsed.whatsappMessage) {
+          parsed.whatsappMessage = "Bonjour ! J'ai bien visionné votre vidéo, j'aurais quelques questions à vous poser.";
+        }
         if (parsed.vimeoId === '1207429807' || !parsed.vimeoId) {
           return {
             ...parsed,
@@ -93,14 +115,16 @@ export default function App() {
     };
   });
 
+  const [feedbacks, setFeedbacks] = useState<ViewerFeedback[]>([]);
+  const [isFirebaseConnected, setIsFirebaseConnected] = useState(true);
+
   const [theaterMode, setTheaterMode] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
-  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [recipientName, setRecipientName] = useState<string | undefined>(undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Check URL search parameters for personalized contact greeting e.g. ?to=Alexandre or ?nom=Marie
+  // Check URL search parameters for personalized contact greeting
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -115,6 +139,123 @@ export default function App() {
     }
   }, []);
 
+  // 1. Subscribe to Live Firestore Comments for this video ID
+  useEffect(() => {
+    const videoId = config.vimeoId || '1219893804';
+    const commentsRef = collection(db, 'comments');
+    const q = query(
+      commentsRef,
+      where('videoId', '==', videoId)
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        setIsFirebaseConnected(true);
+        if (snapshot.empty) {
+          // If Firestore is empty for this video, seed initial welcoming comments
+          setFeedbacks([
+            {
+              id: 'seed-1',
+              name: 'Alexandre V.',
+              message: 'Vidéo très claire et percutante ! Le format vertical 9:16 est particulièrement fluide 👍',
+              timestamp: '10:14',
+              rating: 5,
+              likes: 8,
+              isLiked: false,
+              tag: 'Top Format',
+              isVerified: true,
+            },
+            {
+              id: 'seed-2',
+              name: 'Sarah L.',
+              message: 'Présentation concise et très pro. Félicitations !',
+              timestamp: '10:28',
+              rating: 5,
+              likes: 5,
+              isLiked: false,
+              tag: 'Félicitations',
+              isVerified: true,
+            },
+          ]);
+          return;
+        }
+
+        const items: ViewerFeedback[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          let timeDisplay = 'Récemment';
+          if (data.createdAt?.toDate) {
+            const date = data.createdAt.toDate();
+            timeDisplay = `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+          } else if (typeof data.createdAt === 'string') {
+            timeDisplay = data.createdAt;
+          }
+
+          return {
+            id: docSnap.id,
+            name: data.name || 'Visiteur',
+            message: data.message || '',
+            rating: data.rating || 5,
+            likes: data.likes || 0,
+            timestamp: timeDisplay,
+            tag: data.tag || 'Message',
+            isVerified: true,
+          };
+        });
+
+        // Sort by timestamp asc so latest messages appear at bottom
+        setFeedbacks(items);
+      },
+      (error) => {
+        console.error('Firestore comments subscription error:', error);
+        setIsFirebaseConnected(false);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [config.vimeoId]);
+
+  // 2. Subscribe to Video Reactions in Firestore
+  useEffect(() => {
+    const videoId = config.vimeoId || '1219893804';
+    const statsDocRef = doc(db, 'video_stats', videoId);
+
+    const unsubscribe = onSnapshot(
+      statsDocRef,
+      (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          setReactions({
+            heart: data.heart ?? 24,
+            fire: data.fire ?? 18,
+            clap: data.clap ?? 15,
+            rocket: data.rocket ?? 12,
+            bulb: data.bulb ?? 9,
+          });
+        } else {
+          // Initialize stats doc if missing
+          setDoc(
+            statsDocRef,
+            {
+              videoId,
+              heart: 24,
+              fire: 18,
+              clap: 15,
+              rocket: 12,
+              bulb: 9,
+            },
+            { merge: true }
+          ).catch(console.error);
+        }
+      },
+      (err) => {
+        console.error('Firestore stats error:', err);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [config.vimeoId]);
+
   const handleSaveConfig = (newConfig: VideoConfig) => {
     setConfig(newConfig);
     safeStorage.setItem('video_app_config', JSON.stringify(newConfig));
@@ -127,11 +268,14 @@ export default function App() {
     showToast('Configuration réinitialisée par défaut.');
   };
 
-  const handleReact = (type: ReactionType) => {
+  const handleReact = async (type: ReactionType) => {
+    const videoId = config.vimeoId || '1219893804';
     const currentlyActive = userReactions[type];
+    const diff = currentlyActive ? -1 : 1;
+
     const newReactions = {
       ...reactions,
-      [type]: currentlyActive ? Math.max(0, reactions[type] - 1) : reactions[type] + 1,
+      [type]: Math.max(0, reactions[type] + diff),
     };
     const newUserReactions = {
       ...userReactions,
@@ -140,29 +284,86 @@ export default function App() {
 
     setReactions(newReactions);
     setUserReactions(newUserReactions);
-    safeStorage.setItem('video_reactions_count', JSON.stringify(newReactions));
     safeStorage.setItem('user_reacted_types', JSON.stringify(newUserReactions));
+
+    try {
+      const statsDocRef = doc(db, 'video_stats', videoId);
+      await setDoc(
+        statsDocRef,
+        {
+          videoId,
+          [type]: increment(diff),
+        },
+        { merge: true }
+      );
+    } catch (e) {
+      console.error('Failed to sync reaction to Firestore:', e);
+    }
   };
 
-  const handleFeedbackSubmit = (feedback: { name: string; message: string }) => {
-    const newFeedbacks: ViewerFeedback[] = [
-      {
+  const handleAddComment = async (newComment: {
+    name: string;
+    message: string;
+    rating: number;
+    tag?: string;
+  }) => {
+    const videoId = config.vimeoId || '1219893804';
+    const now = new Date();
+    const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+    try {
+      await addDoc(collection(db, 'comments'), {
+        videoId,
+        name: newComment.name,
+        message: newComment.message,
+        rating: newComment.rating,
+        tag: newComment.tag || 'Message direct',
+        likes: 0,
+        createdAt: serverTimestamp(),
+      });
+      showToast('Message enregistré dans Firebase !');
+    } catch (err) {
+      console.error('Error adding comment to Firestore:', err);
+      // Fallback local UI update if offline
+      const item: ViewerFeedback = {
         id: Date.now().toString(),
-        name: feedback.name,
-        message: feedback.message,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-    ];
-    const existing = safeStorage.getItem('viewer_feedbacks');
-    if (existing) {
-      try {
-        const parsed = JSON.parse(existing);
-        newFeedbacks.push(...parsed);
-      } catch (e) {
-        console.error(e);
-      }
+        name: newComment.name,
+        message: newComment.message,
+        rating: newComment.rating,
+        tag: newComment.tag || 'Message direct',
+        timestamp: timeStr,
+        likes: 0,
+        isLiked: true,
+        isVerified: true,
+      };
+      setFeedbacks((prev) => [...prev, item]);
+      showToast('Message posté localement !');
     }
-    safeStorage.setItem('viewer_feedbacks', JSON.stringify(newFeedbacks));
+  };
+
+  const handleLikeComment = async (id: string) => {
+    // If it's a Firestore document
+    if (!id.startsWith('seed-')) {
+      try {
+        const commentRef = doc(db, 'comments', id);
+        await updateDoc(commentRef, {
+          likes: increment(1),
+        });
+      } catch (e) {
+        console.error('Error updating comment like:', e);
+      }
+    } else {
+      setFeedbacks((prev) =>
+        prev.map((fb) => (fb.id === id ? { ...fb, likes: (fb.likes || 0) + 1 } : fb))
+      );
+    }
+  };
+
+  const scrollToComments = () => {
+    const element = document.getElementById('comments-section');
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   const showToast = (msg: string) => {
@@ -172,14 +373,24 @@ export default function App() {
     }, 3000);
   };
 
-  const whatsappDirectUrl = `https://wa.me/${config.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-    `Bonjour ${config.creatorName}, je viens de visionner votre vidéo "${config.title}" !`
-  )}`;
+  const cleanWhatsAppNumber = (config.whatsappNumber || '237691906670').replace(/[^0-9]/g, '');
+  
+  const defaultWhatsAppMsg = recipientName
+    ? `Bonjour ! C'est ${recipientName}. J'ai bien visionné votre vidéo, j'aurais quelques questions à vous poser.`
+    : `Bonjour ! J'ai bien visionné votre vidéo, j'aurais quelques questions à vous poser.`;
+
+  const finalWhatsAppMsg = config.whatsappMessage && config.whatsappMessage.trim()
+    ? config.whatsappMessage.trim()
+    : defaultWhatsAppMsg;
+
+  const whatsappDirectUrl = `https://wa.me/${cleanWhatsAppNumber}?text=${encodeURIComponent(finalWhatsAppMsg)}`;
 
   return (
-    <div className={`min-h-screen bg-[#0A0A0B] text-[#E4E4E7] flex flex-col transition-colors duration-500 pb-20 sm:pb-12 ${
-      theaterMode ? 'bg-black' : ''
-    }`}>
+    <div
+      className={`min-h-screen bg-[#0A0A0B] text-[#E4E4E7] flex flex-col transition-colors duration-500 pb-20 sm:pb-12 ${
+        theaterMode ? 'bg-black' : ''
+      }`}
+    >
       {/* Toast Notification */}
       <AnimatePresence>
         {toastMessage && (
@@ -187,7 +398,7 @@ export default function App() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-indigo-600 text-white text-xs font-semibold backdrop-blur-md shadow-xl flex items-center gap-1.5"
+            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-semibold backdrop-blur-md shadow-xl flex items-center gap-1.5"
           >
             <Check className="w-3.5 h-3.5" />
             <span>{toastMessage}</span>
@@ -195,99 +406,120 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Navigation Bar */}
-      <Navbar
-        recipientName={recipientName}
-        onOpenShare={() => setIsShareOpen(true)}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        onQuickContact={() => {
-          if (config.whatsappNumber) {
-            window.open(whatsappDirectUrl, '_blank');
-          } else {
-            setIsFeedbackOpen(true);
-          }
-        }}
-        theaterMode={theaterMode}
-        onToggleTheater={() => setTheaterMode(!theaterMode)}
-      />
+      {/* Top Countdown Urgency Header (Fixed 72h) */}
+      <CountdownBanner />
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-10 flex flex-col items-center">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-8 py-3 sm:py-6 flex flex-col items-center">
         {/* Personalized Welcome Banner if recipient is specified */}
         {recipientName && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-6 w-full max-w-xl p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-center"
+            className="mb-4 w-full max-w-xl p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center"
           >
             <p className="text-xs text-zinc-300">
-              👋 Bienvenue <span className="font-bold text-indigo-300">{recipientName}</span>, voici la vidéo préparée pour vous.
+              👋 Bienvenue <span className="font-bold text-emerald-300">{recipientName}</span>, voici la vidéo préparée pour vous.
             </p>
           </motion.div>
         )}
 
         {theaterMode ? (
           /* Theater Mode: Centered Focus Player */
-          <div className="w-full flex flex-col items-center justify-center py-4">
+          <div className="w-full flex flex-col items-center justify-center py-2 max-w-2xl mx-auto space-y-4">
             <VideoPlayer
               embedUrl={config.embedUrl}
               title={config.title}
               theaterMode={true}
             />
+
+            {/* Minimized Reactions Bar right after video */}
             <EngagementBar
               reactions={reactions}
               userReactions={userReactions}
               onReact={handleReact}
-              onOpenFeedback={() => setIsFeedbackOpen(true)}
             />
+
+            {/* Comments / WhatsApp-like chat placed directly after reactions */}
+            <div className="w-full pt-1">
+              <CommentsSection
+                feedbacks={feedbacks}
+                onAddComment={handleAddComment}
+                onLikeComment={handleLikeComment}
+                defaultRecipientName={recipientName}
+                isConnected={isFirebaseConnected}
+              />
+            </div>
+
             <ActionCard
               config={config}
               onOpenShare={() => setIsShareOpen(true)}
+              recipientName={recipientName}
             />
           </div>
         ) : (
-          /* Sleek Interface Dual-Column Layout on Desktop / Clean Column on Mobile */
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            {/* Left Content / Story & Details (Desktop Column) */}
-            <div className="order-2 lg:order-1 lg:col-span-7 space-y-6">
-              <VideoDetails config={config} />
-              
-              <div className="hidden lg:block pt-2">
-                <ActionCard
-                  config={config}
-                  onOpenShare={() => setIsShareOpen(true)}
+          /* Responsive Layout: Video, Minimized Reactions & Live Chat stream */
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
+            {/* Primary Column: Video Player, Minimized Reactions, and Direct Chat Section */}
+            <div className="order-1 lg:order-1 lg:col-span-7 flex flex-col items-center">
+              {/* 1. Video Player */}
+              <div className="w-full flex justify-center">
+                <VideoPlayer
+                  embedUrl={config.embedUrl}
+                  title={config.title}
+                  theaterMode={false}
+                />
+              </div>
+
+              {/* 2. Minimized Reactions Bar */}
+              <div className="w-full flex justify-center">
+                <EngagementBar
+                  reactions={reactions}
+                  userReactions={userReactions}
+                  onReact={handleReact}
+                />
+              </div>
+
+              {/* 3. Direct Chat / Comments Section (Directly below reactions) */}
+              <div className="w-full pt-4">
+                <CommentsSection
+                  feedbacks={feedbacks}
+                  onAddComment={handleAddComment}
+                  onLikeComment={handleLikeComment}
+                  defaultRecipientName={recipientName}
+                  isConnected={isFirebaseConnected}
                 />
               </div>
             </div>
 
-            {/* Right Content: Sleek Smartphone Player & Engagement (Desktop Column) */}
-            <div className="order-1 lg:order-2 lg:col-span-5 flex flex-col items-center justify-center">
-              <VideoPlayer
-                embedUrl={config.embedUrl}
-                title={config.title}
-                theaterMode={false}
-              />
-              
-              <EngagementBar
-                reactions={reactions}
-                userReactions={userReactions}
-                onReact={handleReact}
-                onOpenFeedback={() => setIsFeedbackOpen(true)}
-              />
+            {/* Secondary Column: Video Details & Contact / WhatsApp Actions */}
+            <div className="order-2 lg:order-2 lg:col-span-5 space-y-4">
+              <VideoDetails config={config} />
 
-              <div className="w-full lg:hidden">
-                <ActionCard
-                  config={config}
-                  onOpenShare={() => setIsShareOpen(true)}
-                />
-              </div>
+              <ActionCard
+                config={config}
+                onOpenShare={() => setIsShareOpen(true)}
+                recipientName={recipientName}
+              />
             </div>
           </div>
         )}
+
+        {/* Discreet footer config access for creator */}
+        <div className="mt-8 mb-4 text-center">
+          <button
+            id="footer-settings-btn"
+            onClick={() => setIsSettingsOpen(true)}
+            className="text-[11px] text-zinc-600 hover:text-zinc-400 transition-colors inline-flex items-center gap-1.5 px-3 py-1 rounded-full hover:bg-white/5"
+          >
+            <SlidersHorizontal className="w-3 h-3" />
+            <span>Paramètres de la page</span>
+          </button>
+        </div>
       </main>
 
       {/* Sticky Mobile Floating Action Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-30 sm:hidden bg-[#0D0D0F]/95 backdrop-blur-xl border-t border-white/10 p-3">
+      <div className="fixed bottom-0 inset-x-0 z-30 sm:hidden bg-[#0D0D0F]/95 backdrop-blur-xl border-t border-white/10 p-2.5">
         <div className="max-w-md mx-auto flex items-center gap-2">
           {config.whatsappNumber && (
             <a
@@ -295,12 +527,22 @@ export default function App() {
               href={whatsappDirectUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 py-2.5 px-3 rounded-full bg-white text-black text-xs font-bold flex items-center justify-center gap-1.5 shadow-lg active:scale-95 transition-all"
+              className="flex-1 py-2.5 px-3 rounded-full bg-emerald-500 text-black text-xs font-bold flex items-center justify-center gap-1.5 shadow-lg active:scale-95 transition-all"
             >
               <MessageCircle className="w-4 h-4 fill-black" />
-              <span>Répondre sur WhatsApp</span>
+              <span>WhatsApp</span>
             </a>
           )}
+
+          <button
+            id="mobile-sticky-comments-btn"
+            onClick={scrollToComments}
+            className="flex items-center gap-1.5 py-2.5 px-4 rounded-full bg-white/10 border border-white/15 text-white text-xs font-semibold active:scale-95"
+            title="Accéder au chat direct"
+          >
+            <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Chat ({feedbacks.length})</span>
+          </button>
 
           <button
             id="mobile-sticky-react-btn"
@@ -329,13 +571,6 @@ export default function App() {
         title={config.title}
       />
 
-      <FeedbackModal
-        isOpen={isFeedbackOpen}
-        onClose={() => setIsFeedbackOpen(false)}
-        config={config}
-        onSubmitFeedback={handleFeedbackSubmit}
-      />
-
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
@@ -346,4 +581,3 @@ export default function App() {
     </div>
   );
 }
-

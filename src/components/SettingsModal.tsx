@@ -136,13 +136,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div>
                 <span className="text-zinc-400 mb-1 flex items-center gap-1">
                   <MessageCircle className="w-3 h-3 text-emerald-400" />
-                  Numéro WhatsApp (avec indicatif pays, ex: +33612345678) :
+                  Numéro WhatsApp (avec indicatif pays, ex: +237691906670) :
                 </span>
                 <input
                   type="text"
                   value={formData.whatsappNumber}
                   onChange={(e) => setFormData({ ...formData, whatsappNumber: e.target.value })}
-                  placeholder="+336..."
+                  placeholder="+237691906670"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <span className="text-zinc-400 mb-1 block">
+                  Message pré-enregistré WhatsApp (laisser vide pour message automatique) :
+                </span>
+                <input
+                  type="text"
+                  value={formData.whatsappMessage || ''}
+                  onChange={(e) => setFormData({ ...formData, whatsappMessage: e.target.value })}
+                  placeholder="Bonjour ! J'ai bien visionné votre vidéo, j'aurais quelques questions à vous poser."
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
                 />
               </div>

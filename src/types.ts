@@ -7,6 +7,7 @@ export interface VideoConfig {
   creatorRole: string;
   creatorAvatar?: string;
   whatsappNumber: string;
+  whatsappMessage?: string;
   email: string;
   calendarLink: string;
   phone: string;
@@ -29,4 +30,9 @@ export interface ViewerFeedback {
   message: string;
   timestamp: string;
   rating?: number;
+  likes?: number;
+  isLiked?: boolean;
+  tag?: string;
+  isVerified?: boolean;
+  avatarBg?: string;
 }

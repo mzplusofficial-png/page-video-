@@ -5,12 +5,21 @@ import { VideoConfig } from '../types';
 interface ActionCardProps {
   config: VideoConfig;
   onOpenShare: () => void;
+  recipientName?: string;
 }
 
-export const ActionCard: React.FC<ActionCardProps> = ({ config, onOpenShare }) => {
-  const whatsappUrl = `https://wa.me/${config.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-    `Bonjour ${config.creatorName}, j'ai regardé votre vidéo "${config.title}" !`
-  )}`;
+export const ActionCard: React.FC<ActionCardProps> = ({ config, onOpenShare, recipientName }) => {
+  const cleanPhone = (config.whatsappNumber || '237691906670').replace(/[^0-9]/g, '');
+  
+  const defaultMsg = recipientName
+    ? `Bonjour ! C'est ${recipientName}. J'ai bien visionné votre vidéo, j'aurais quelques questions à vous poser.`
+    : `Bonjour ! J'ai bien visionné votre vidéo, j'aurais quelques questions à vous poser.`;
+
+  const messageToSend = config.whatsappMessage && config.whatsappMessage.trim()
+    ? config.whatsappMessage.trim()
+    : defaultMsg;
+
+  const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageToSend)}`;
 
   const emailUrl = `mailto:${config.email}?subject=${encodeURIComponent(
     `Retour sur votre vidéo : ${config.title}`
@@ -19,7 +28,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({ config, onOpenShare }) =
   )}`;
 
   return (
-    <div className="w-full max-w-[410px] mx-auto mt-4 space-y-3">
+    <div className="w-full max-w-[340px] sm:max-w-[360px] mx-auto mt-3 space-y-2.5">
       {/* Primary Action: Direct WhatsApp Chat */}
       {config.whatsappNumber && (
         <a

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Maximize2, Minimize2, RotateCcw, Volume2, Sparkles, ShieldCheck } from 'lucide-react';
+import { Maximize2, Minimize2, RotateCcw, Volume2, Sparkles, Smartphone, Check } from 'lucide-react';
 import { motion } from 'motion/react';
 
 interface VideoPlayerProps {
@@ -17,136 +17,155 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [key, setKey] = useState(0);
   const [showTips, setShowTips] = useState(false);
+  const [compactMode, setCompactMode] = useState(false);
 
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
 
     if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().then(() => {
-        setIsFullscreen(true);
-      }).catch(err => {
-        console.error("Fullscreen error:", err);
-      });
+      containerRef.current
+        .requestFullscreen()
+        .then(() => {
+          setIsFullscreen(true);
+        })
+        .catch((err) => {
+          console.error('Fullscreen error:', err);
+        });
     } else {
-      document.exitFullscreen().then(() => {
-        setIsFullscreen(false);
-      }).catch(err => {
-        console.error("Exit fullscreen error:", err);
-      });
+      document
+        .exitFullscreen()
+        .then(() => {
+          setIsFullscreen(false);
+        })
+        .catch((err) => {
+          console.error('Exit fullscreen error:', err);
+        });
     }
   };
 
   const handleReload = () => {
-    setKey(prev => prev + 1);
+    setKey((prev) => prev + 1);
   };
 
   return (
     <div className="relative w-full flex flex-col items-center justify-center">
       {/* Sleek Indigo Ambient Glow */}
-      <div 
+      <div
         aria-hidden="true"
-        className={`absolute inset-0 bg-indigo-500/25 blur-[100px] rounded-full transition-opacity duration-700 pointer-events-none ${
-          theaterMode ? 'opacity-80 animate-ambient' : 'opacity-45'
+        className={`absolute inset-0 bg-indigo-500/20 blur-[90px] rounded-full transition-opacity duration-700 pointer-events-none ${
+          theaterMode ? 'opacity-80' : 'opacity-40'
         }`}
       />
 
-      {/* Main Video Frame (9:16 vertical ratio in Sleek Phone Mockup) */}
+      {/* Main Video Frame (Optimized 9:16 vertical ratio without cutting on mobile) */}
       <motion.div
         ref={containerRef}
         layout
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.4, ease: 'easeOut' }}
-        className={`relative w-full max-w-[340px] sm:max-w-[370px] md:max-w-[390px] lg:max-w-[410px] bg-black rounded-[2.5rem] sm:rounded-[3rem] border-[6px] sm:border-[8px] border-zinc-800 shadow-[0_0_50px_rgba(0,0,0,0.6)] overflow-hidden z-10 transition-all duration-300 ${
-          theaterMode ? 'ring-2 ring-indigo-500/40 shadow-indigo-950/50' : ''
+        transition={{ duration: 0.35, ease: 'easeOut' }}
+        className={`relative w-full ${
+          compactMode
+            ? 'max-w-[240px] sm:max-w-[270px]'
+            : 'max-w-[270px] xs:max-w-[290px] sm:max-w-[320px] md:max-w-[340px] lg:max-w-[360px]'
+        } bg-[#0D0D0F] rounded-[2rem] sm:rounded-[2.5rem] border-[4px] sm:border-[5px] border-zinc-800 shadow-[0_15px_45px_rgba(0,0,0,0.7)] overflow-hidden z-10 transition-all duration-300 ${
+          theaterMode ? 'ring-2 ring-indigo-500/50 shadow-indigo-950/60' : ''
         }`}
       >
-        {/* Sleek Top Notch Bezel */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-28 sm:w-32 h-5 sm:h-5.5 bg-zinc-800 rounded-b-2xl z-30 flex items-center justify-center">
-          <div className="w-3 h-3 rounded-full bg-zinc-950/80 mr-2 flex items-center justify-center">
-            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500/60"></span>
-          </div>
-          <div className="w-10 h-1 rounded-full bg-zinc-700"></div>
-        </div>
-
-        {/* Top Status Bar Indicator */}
-        <div className="absolute top-0 inset-x-0 h-10 z-20 pointer-events-none flex items-center justify-between px-6 pt-1 text-[10px] text-zinc-400 font-medium">
-          <span className="flex items-center gap-1.5 text-zinc-300">
+        {/* Sleek Top Slim Speaker Bar (Non-obstructing) */}
+        <div className="h-6 sm:h-7 bg-zinc-900/90 border-b border-white/5 flex items-center justify-between px-4 z-20">
+          <div className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            9:16 HD
-          </span>
-          <span className="text-zinc-400">Vimeo Pro</span>
+            <span className="text-[10px] font-bold text-zinc-300">9:16 HD</span>
+          </div>
+          <div className="w-12 h-1 rounded-full bg-zinc-700"></div>
+          <span className="text-[10px] text-zinc-500 font-medium">Vimeo Pro</span>
         </div>
 
-        {/* 9:16 Aspect Ratio Box */}
-        <div className="relative w-full aspect-[9/16] bg-black overflow-hidden flex items-center justify-center">
+        {/* 9:16 Aspect Ratio Container - Clean, exact framing that never clips content */}
+        <div className="relative w-full aspect-[9/16] max-h-[58vh] sm:max-h-[66vh] bg-black overflow-hidden flex items-center justify-center">
           <iframe
             key={key}
             src={embedUrl}
             className="w-full h-full absolute inset-0 border-0"
             allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share"
             referrerPolicy="strict-origin-when-cross-origin"
-            title={title || "Visionnage Vidéo"}
+            title={title || 'Visionnage Vidéo'}
             allowFullScreen
           />
         </div>
 
         {/* Sleek Bottom Control Bar */}
-        <div className="p-3 bg-[#0D0D0F]/95 backdrop-blur-md border-t border-white/5 flex items-center justify-between gap-2 z-20 relative">
-          <div className="flex items-center gap-1.5">
+        <div className="p-2 sm:p-2.5 bg-[#0D0D0F]/95 backdrop-blur-md border-t border-white/10 flex items-center justify-between gap-1.5 z-20 relative">
+          <div className="flex items-center gap-1">
             <button
               id="reload-player-btn"
               onClick={handleReload}
               title="Recharger le lecteur"
-              className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5" />
             </button>
 
             <button
               id="tips-toggle-btn"
               onClick={() => setShowTips(!showTips)}
-              className="px-2.5 py-1.5 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5"
+              className="px-2 py-1 rounded-lg text-[11px] font-medium text-zinc-300 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1"
             >
-              <Volume2 className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Son & Astuce</span>
+              <Volume2 className="w-3 h-3 text-indigo-400" />
+              <span>Son</span>
             </button>
           </div>
 
-          <button
-            id="fullscreen-player-btn"
-            onClick={toggleFullscreen}
-            title={isFullscreen ? 'Quitter plein écran' : 'Mode Plein Écran'}
-            className="p-2 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5 text-xs font-medium"
-          >
-            {isFullscreen ? (
-              <>
-                <Minimize2 className="w-4 h-4" />
-                <span className="hidden sm:inline">Réduire</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="w-4 h-4" />
-                <span className="hidden sm:inline">Plein Écran</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-1">
+            {/* Quick Size Toggle */}
+            <button
+              id="toggle-compact-size-btn"
+              onClick={() => setCompactMode(!compactMode)}
+              title={compactMode ? 'Agrandir le lecteur' : 'Ajuster taille compacte'}
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors text-[11px] flex items-center gap-1"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-zinc-400" />
+              <span className="hidden xs:inline text-[10px]">
+                {compactMode ? 'Standard' : 'Compact'}
+              </span>
+            </button>
+
+            <button
+              id="fullscreen-player-btn"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Quitter plein écran' : 'Mode Plein Écran'}
+              className="p-1.5 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1 text-[11px] font-medium"
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Réduire</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Plein Écran</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </motion.div>
 
       {/* Helpful playback audio note */}
       {showTips && (
         <motion.div
-          initial={{ opacity: 0, y: -8 }}
+          initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          className="mt-3 w-full max-w-[380px] p-3.5 rounded-2xl bg-[#0D0D0F]/90 border border-indigo-500/20 text-xs text-zinc-300 backdrop-blur-md shadow-xl flex items-start gap-3"
+          exit={{ opacity: 0, y: -6 }}
+          className="mt-2.5 w-full max-w-[340px] p-3 rounded-2xl bg-[#0D0D0F]/95 border border-indigo-500/25 text-[11px] text-zinc-300 backdrop-blur-md shadow-xl flex items-start gap-2.5"
         >
           <Sparkles className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold text-white mb-0.5">Conseil de visionnage :</p>
+            <p className="font-semibold text-white mb-0.5">Activer le son :</p>
             <p className="text-zinc-400 leading-relaxed">
-              Si la vidéo démarre sans le son, appuyez simplement sur l&apos;icône de haut-parleur en bas à droite du lecteur pour activer le son HD.
+              Si la vidéo se lance en sourdine sur votre téléphone, appuyez sur l&apos;icône de haut-parleur en bas à droite de la vidéo pour activer le son.
             </p>
           </div>
         </motion.div>
@@ -154,4 +173,3 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     </div>
   );
 };
-
