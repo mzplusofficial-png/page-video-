@@ -6,12 +6,12 @@ interface CountdownBannerProps {
   targetDeadlineTimestamp?: number;
 }
 
-const STORAGE_KEY = 'fixed_campaign_deadline_72h';
+const STORAGE_KEY = 'fixed_campaign_deadline_24h';
 
 export const CountdownBanner: React.FC<CountdownBannerProps> = ({
   targetDeadlineTimestamp,
 }) => {
-  // Fixed deadline calculation (72 hours fixed from launch)
+  // Fixed deadline calculation (24 hours fixed from launch)
   const [fixedDeadline] = useState<number>(() => {
     if (targetDeadlineTimestamp) return targetDeadlineTimestamp;
 
@@ -23,7 +23,7 @@ export const CountdownBanner: React.FC<CountdownBannerProps> = ({
       }
     }
 
-    const initialDeadline = Date.now() + 72 * 60 * 60 * 1000;
+    const initialDeadline = Date.now() + 24 * 60 * 60 * 1000;
     safeStorage.setItem(STORAGE_KEY, initialDeadline.toString());
     return initialDeadline;
   });
@@ -34,7 +34,7 @@ export const CountdownBanner: React.FC<CountdownBannerProps> = ({
     seconds: number;
     isExpired: boolean;
   }>({
-    hours: 71,
+    hours: 23,
     minutes: 59,
     seconds: 59,
     isExpired: false,
@@ -89,7 +89,7 @@ export const CountdownBanner: React.FC<CountdownBannerProps> = ({
             <div className="flex items-center justify-center sm:justify-start gap-1.5">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] sm:text-xs font-black uppercase tracking-wider text-amber-400">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping inline-block" />
-                Délai Exclusif : 72 Heures
+                Délai Exclusif : 24 Heures
               </span>
             </div>
             <p className="text-xs sm:text-sm font-extrabold text-white tracking-tight mt-0.5">
