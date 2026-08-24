@@ -28,10 +28,10 @@ import { MessageCircle, Share2, Heart, Check, SlidersHorizontal } from 'lucide-r
 import { motion, AnimatePresence } from 'motion/react';
 
 const DEFAULT_CONFIG: VideoConfig = {
-  vimeoId: '1220481701',
+  vimeoId: '1220943772',
   embedUrl:
-    'https://player.vimeo.com/video/1220481701?title=0&byline=0&portrait=0&badge=0&autopause=0&player_id=0&app_id=58479',
-  title: 'Formation',
+    'https://player.vimeo.com/video/1220943772?title=0&byline=0&portrait=0&badge=0&autopause=0&player_id=0&app_id=58479',
+  title: 'Formation 2',
   subtitle:
     'Découvrez cette présentation vidéo au format vertical 9:16 pensée spécialement pour vous.',
   creatorName: 'Votre Contact',
@@ -69,13 +69,13 @@ export default function App() {
         if (!parsed.whatsappMessage) {
           parsed.whatsappMessage = "Bonjour ! J'ai bien visionné votre vidéo de formation, j'aurais quelques questions à vous poser.";
         }
-        if (parsed.vimeoId === '1207429807' || parsed.vimeoId === '1219893804' || !parsed.vimeoId) {
+        if (parsed.vimeoId === '1207429807' || parsed.vimeoId === '1219893804' || parsed.vimeoId === '1220481701' || !parsed.vimeoId) {
           return {
             ...parsed,
-            vimeoId: '1220481701',
+            vimeoId: '1220943772',
             embedUrl:
-              'https://player.vimeo.com/video/1220481701?title=0&byline=0&portrait=0&badge=0&autopause=0&player_id=0&app_id=58479',
-            title: parsed.title === 'Message Exclusif & Présentation' ? 'Formation' : parsed.title,
+              'https://player.vimeo.com/video/1220943772?title=0&byline=0&portrait=0&badge=0&autopause=0&player_id=0&app_id=58479',
+            title: parsed.title === 'Message Exclusif & Présentation' || parsed.title === 'Formation' ? 'Formation 2' : parsed.title,
           };
         }
         return parsed;
@@ -142,7 +142,7 @@ export default function App() {
 
   // 1. Subscribe to Live Firestore Comments for this video ID
   useEffect(() => {
-    const videoId = config.vimeoId || '1220481701';
+    const videoId = config.vimeoId || '1220943772';
     const commentsRef = collection(db, 'comments');
     const q = query(
       commentsRef,
@@ -218,7 +218,7 @@ export default function App() {
 
   // 2. Subscribe to Video Reactions in Firestore
   useEffect(() => {
-    const videoId = config.vimeoId || '1220481701';
+    const videoId = config.vimeoId || '1220943772';
     const statsDocRef = doc(db, 'video_stats', videoId);
 
     const unsubscribe = onSnapshot(
@@ -270,7 +270,7 @@ export default function App() {
   };
 
   const handleReact = async (type: ReactionType) => {
-    const videoId = config.vimeoId || '1220481701';
+    const videoId = config.vimeoId || '1220943772';
     const currentlyActive = userReactions[type];
     const diff = currentlyActive ? -1 : 1;
 
@@ -308,7 +308,7 @@ export default function App() {
     rating: number;
     tag?: string;
   }) => {
-    const videoId = config.vimeoId || '1220481701';
+    const videoId = config.vimeoId || '1220943772';
     const now = new Date();
     const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
 
